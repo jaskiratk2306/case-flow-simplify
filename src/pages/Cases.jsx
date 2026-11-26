@@ -15,6 +15,7 @@ import {
   Clock,
   CheckCircle2,
   BarChart2,
+  Trash2,
 } from "lucide-react";
 
 function Cases() {
@@ -37,6 +38,9 @@ function Cases() {
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [deleteConfirm, setDeleteConfirm] = useState(null); // { id, title }
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const fetchCases = async () => {
     if (!token) return;
@@ -68,6 +72,28 @@ function Cases() {
     const handler = setTimeout(() => { fetchCases(); }, 300);
     return () => clearTimeout(handler);
   }, [searchTerm, filterTrack, filterStatus, token, navigate]);
+
+  const handleDeleteCase = async () => {
+    if (!deleteConfirm) return;
+    setIsDeleting(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/cases/${deleteConfirm.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.error || "Failed to delete case");
+      }
+      setDeleteConfirm(null);
+      fetchCases();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const handleAddCase = async (e) => {
     e.preventDefault();
@@ -342,7 +368,20 @@ function Cases() {
                           </div>
                         </td>
                         <td className="px-5 py-4">
-                          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                          <div className="flex items-center gap-2">
+                            <button
+                              id={`delete-case-${caseItem.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteConfirm({ id: caseItem.id, title: caseItem.title });
+                              }}
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                              title="Delete case"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                          </div>
                         </td>
                       </tr>
                     );
@@ -470,6 +509,65 @@ function Cases() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* ── Delete Confirmation Modal ── */}
+      {deleteConfirm && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in">
+          <div className="glass-card bg-card rounded-3xl p-7 w-full max-w-sm shadow-2xl border border-border/60 animate-fade-in-up">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 bg-destructive/10 rounded-xl flex items-center justify-center flex-shrink-0">
+                <Trash2 className="h-5 w-5 text-destructive" />
+              </div>
+              <div>
+                <h2 className="text-lg font-extrabold text-foreground">Delete Case</h2>
+                <p className="text-xs text-muted-foreground">This action cannot be undone</p>
+              </div>
+            </div>
+
+            <p className="text-sm text-muted-foreground mb-6">
+              Are you sure you want to permanently delete{" "}
+              <span className="font-semibold text-foreground">&ldquo;{deleteConfirm.title}&rdquo;</span>?
+              All hearings, documents, notes and activity logs for this case will also be removed.
+            </p>
+
+            {error && (
+              <div className="flex items-center gap-2 bg-destructive/8 text-destructive text-xs p-3 rounded-xl border border-destructive/20 mb-4 animate-fade-in">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                <span className="font-medium">{error}</span>
+              </div>
+            )}
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => { setDeleteConfirm(null); setError(""); }}
+                disabled={isDeleting}
+                className="flex-1 px-4 py-3 border border-border/60 rounded-xl text-sm font-semibold text-foreground hover:bg-muted/60 transition-colors disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                id="confirm-delete-case-btn"
+                type="button"
+                onClick={handleDeleteCase}
+                disabled={isDeleting}
+                className="flex-1 px-4 py-3 rounded-xl text-sm font-semibold text-white bg-destructive hover:bg-destructive/90 transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+              >
+                {isDeleting ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Deleting…
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="h-4 w-4" />
+                    Delete Case
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

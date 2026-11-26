@@ -113,6 +113,30 @@ export const createCase = async (req, res) => {
   }
 };
 
+export const deleteCase = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const existingCase = await prisma.case.findUnique({ where: { id } });
+
+    if (!existingCase) {
+      return res.status(404).json({ error: "Case not found" });
+    }
+
+    // Delete all related data first (cascade not guaranteed by all DB adapters)
+    await prisma.caseActivity.deleteMany({ where: { caseId: id } });
+    await prisma.caseNote.deleteMany({ where: { caseId: id } });
+    await prisma.document.deleteMany({ where: { caseId: id } });
+    await prisma.hearing.deleteMany({ where: { caseId: id } });
+    await prisma.case.delete({ where: { id } });
+
+    res.json({ message: "Case deleted successfully", id });
+  } catch (error) {
+    console.error("DeleteCase error:", error);
+    res.status(500).json({ error: "Internal server error deleting case" });
+  }
+};
+
 export const updateCase = async (req, res) => {
   const { id } = req.params;
   const { title, description, track, status, assignedJudgeId } = req.body;

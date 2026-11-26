@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { register, login, getMe, getJudges } from "./controllers/auth.controller.js";
-import { getCases, getCaseById, createCase, updateCase } from "./controllers/case.controller.js";
+import { getCases, getCaseById, createCase, updateCase, deleteCase } from "./controllers/case.controller.js";
 import { scheduleHearing, getHearingsByCase } from "./controllers/hearing.controller.js";
 import { getAnalytics } from "./controllers/analytics.controller.js";
 import { authenticateToken, requireRole } from "./middleware/auth.middleware.js";
@@ -21,6 +21,7 @@ router.get("/cases/:id", authenticateToken, getCaseById);
 router.post("/cases", authenticateToken, createCase);
 // Updating case track/status/judge can be done by JUDGE
 router.put("/cases/:id", authenticateToken, updateCase);
+router.delete("/cases/:id", authenticateToken, deleteCase);
 
 // Hearing Routes (authenticated)
 import { getHearingsByCase, scheduleHearing, getAllHearings } from "./controllers/hearing.controller.js";
