@@ -16,6 +16,8 @@ import {
   CheckCircle2,
   BarChart2,
   Trash2,
+  Pencil,
+  CheckCircle,
 } from "lucide-react";
 
 function Cases() {
@@ -41,6 +43,12 @@ function Cases() {
 
   const [deleteConfirm, setDeleteConfirm] = useState(null); // { id, title }
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // ── Edit state ──
+  const [editCase, setEditCase] = useState(null); // the case being edited
+  const [editForm, setEditForm] = useState({ title: "", description: "", track: "STANDARD", parties: "" });
+  const [isEditing, setIsEditing] = useState(false);
+  const [editSuccess, setEditSuccess] = useState(false);
 
   const fetchCases = async () => {
     if (!token) return;
@@ -72,6 +80,50 @@ function Cases() {
     const handler = setTimeout(() => { fetchCases(); }, 300);
     return () => clearTimeout(handler);
   }, [searchTerm, filterTrack, filterStatus, token, navigate]);
+
+  const openEditModal = (caseItem, e) => {
+    e.stopPropagation();
+    setEditCase(caseItem);
+    setEditForm({
+      title: caseItem.title,
+      description: caseItem.description || "",
+      track: caseItem.track,
+      parties: caseItem.parties,
+    });
+    setEditSuccess(false);
+    setError("");
+  };
+
+  const handleEditCase = async (e) => {
+    e.preventDefault();
+    setIsEditing(true);
+    setError("");
+    setEditSuccess(false);
+    try {
+      const response = await fetch(`/api/cases/${editCase.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(editForm),
+      });
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.error || "Failed to update case");
+      }
+      setEditSuccess(true);
+      fetchCases();
+      setTimeout(() => {
+        setEditCase(null);
+        setEditSuccess(false);
+      }, 1200);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsEditing(false);
+    }
+  };
 
   const handleDeleteCase = async () => {
     if (!deleteConfirm) return;
@@ -370,6 +422,14 @@ function Cases() {
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-2">
                             <button
+                              id={`edit-case-${caseItem.id}`}
+                              onClick={(e) => openEditModal(caseItem, e)}
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                              title="Edit case"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
                               id={`delete-case-${caseItem.id}`}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -512,6 +572,125 @@ function Cases() {
           </div>
         </div>
       )}
+      {/* ── Edit Case Modal ── */}
+      {editCase && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in">
+          <div className="glass-card bg-card rounded-3xl p-7 w-full max-w-md shadow-2xl border border-border/60 animate-fade-in-up">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-xl font-extrabold text-foreground">Edit Case</h2>
+                <p className="text-xs text-muted-foreground mt-0.5 font-mono text-primary">{editCase.id}</p>
+              </div>
+              <button
+                onClick={() => { setEditCase(null); setError(""); }}
+                className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded-xl transition-colors"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {editSuccess && (
+              <div className="flex items-center gap-2 text-emerald-600 text-xs font-semibold bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-2.5 mb-4 animate-fade-in">
+                <CheckCircle className="h-4 w-4" />
+                Case updated successfully!
+              </div>
+            )}
+
+            {error && (
+              <div className="flex items-center gap-2 bg-destructive/8 text-destructive text-xs p-3 rounded-xl border border-destructive/20 mb-4 animate-fade-in">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                <span className="font-medium">{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleEditCase} className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-2">
+                  Case Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.title}
+                  onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                  placeholder="Enter case title"
+                  className="input-premium px-4 py-3 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-2">
+                  Parties Involved
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.parties}
+                  onChange={(e) => setEditForm({ ...editForm, parties: e.target.value })}
+                  placeholder="e.g., Smith vs. Johnson"
+                  className="input-premium px-4 py-3 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-2">
+                  Description
+                </label>
+                <textarea
+                  value={editForm.description}
+                  onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                  placeholder="Summarize the core legal complaint or subject…"
+                  rows="3"
+                  className="input-premium px-4 py-3 text-sm resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-2">
+                  Case Track
+                </label>
+                <select
+                  value={editForm.track}
+                  onChange={(e) => setEditForm({ ...editForm, track: e.target.value })}
+                  className="input-premium px-4 py-3 text-sm"
+                >
+                  <option value="FAST">⚡ Fast Track — Simple cases (≤ 30 days)</option>
+                  <option value="STANDARD">📋 Standard Track — Regular cases (≤ 90 days)</option>
+                  <option value="COMPLEX">⚖️ Complex Track — Multi-party cases (90+ days)</option>
+                </select>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => { setEditCase(null); setError(""); }}
+                  className="flex-1 px-4 py-3 border border-border/60 rounded-xl text-sm font-semibold text-foreground hover:bg-muted/60 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isEditing}
+                  className="btn-primary flex-1 py-3 rounded-xl text-sm disabled:opacity-60 disabled:transform-none"
+                >
+                  {isEditing ? (
+                    <>
+                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      Saving…
+                    </>
+                  ) : (
+                    <>
+                      <Pencil className="h-4 w-4" />
+                      Save Changes
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* ── Delete Confirmation Modal ── */}
       {deleteConfirm && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in">
